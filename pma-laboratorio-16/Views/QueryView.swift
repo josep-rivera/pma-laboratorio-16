@@ -2,71 +2,57 @@ import SwiftUI
 
 struct QueryView: View {
     @State private var resultados: [Estudiante] = []
-    @State private var queryActiva: QueryType?
+    @State private var queryActiva: QueryType = .carrera
     @State private var isLoading = false
     
     private let service = EstudianteService()
     
     enum QueryType: String, CaseIterable {
-        case carrera = "Por Carrera (DDS)"
-        case promedio = "Promedio >= 16"
-        case activos = "Estudiantes Activos"
+        case carrera = "DDS"
+        case promedio = "≥ 16"
+        case activos = "Activos"
     }
     
     var body: some View {
-        List {
-            Section("Consultas") {
+        VStack(spacing: 0) {
+            Picker("Consulta", selection: $queryActiva) {
                 ForEach(QueryType.allCases, id: \.self) { query in
-                    Button {
-                        Task { await ejecutar(query) }
-                    } label: {
-                        HStack {
-                            Text(query.rawValue)
-                            Spacer()
-                            if queryActiva == query && isLoading {
-                                ProgressView()
-                            }
-                        }
-                    }
+                    Text(query.rawValue).tag(query)
                 }
             }
+            .pickerStyle(.segmented)
+            .padding()
             
-            if !resultados.isEmpty {
-                Section("Resultados (\(resultados.count))") {
-                    ForEach(resultados) { est in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(est.nombreCompleto)
-                                .font(.headline)
-                            HStack {
-                                Text(est.carrera)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                Spacer()
-                                Text("Promedio: \(est.promedio, specifier: "%.1f")")
-                                    .font(.caption)
-                            }
-                            HStack {
-                                Text("Ciclo \(est.ciclo)")
-                                    .font(.caption2)
-                                Spacer()
-                                Text(est.estado ? "Activo" : "Inactivo")
-                                    .font(.caption2)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(est.estado ? .green.opacity(0.2) : .red.opacity(0.2))
-                                    .clipShape(Capsule())
-                            }
+            if isLoading && resultados.isEmpty {
+                Spacer()
+                ProgressView("Cargando...")
+                Spacer()
+            } else if resultados.isEmpty {
+                Spacer()
+                ContentUnavailableView(
+                    "Sin resultados",
+                    systemImage: "magnifyingglass",
+                    description: Text("No hay estudiantes para esta consulta")
+                )
+                Spacer()
+            } else {
+                List {
+                    Section("Resultados (\(resultados.count))") {
+                        ForEach(resultados) { est in
+                            EstudianteRow(estudiante: est)
                         }
-                        .padding(.vertical, 2)
                     }
                 }
             }
         }
         .navigationTitle("Consultas")
+        .task { await ejecutar(queryActiva) }
+        .onChange(of: queryActiva) { _, new in
+            Task { await ejecutar(new) }
+        }
     }
     
     private func ejecutar(_ query: QueryType) async {
-        queryActiva = query
         isLoading = true
         defer { isLoading = false }
         

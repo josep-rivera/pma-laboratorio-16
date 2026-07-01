@@ -15,6 +15,22 @@ class EstudianteService {
         return snapshot.documents.compactMap { try? $0.data(as: Estudiante.self) }
     }
     
+    // READ - Paginado
+    func fetchPaginated(limit: Int, lastDocument: DocumentSnapshot?) async throws -> ([Estudiante], DocumentSnapshot?) {
+        var query = collection
+            .order(by: "nombres")
+            .limit(to: limit)
+        
+        if let last = lastDocument {
+            query = query.start(afterDocument: last)
+        }
+        
+        let snapshot = try await query.getDocuments()
+        let estudiantes = snapshot.documents.compactMap { try? $0.data(as: Estudiante.self) }
+        let lastDoc = snapshot.documents.last
+        return (estudiantes, lastDoc)
+    }
+    
     // UPDATE
     func update(_ estudiante: Estudiante) async throws {
         guard let id = estudiante.id else { return }
