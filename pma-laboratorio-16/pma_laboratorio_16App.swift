@@ -9,7 +9,7 @@ struct pma_laboratorio_16App: App {
     
     var body: some Scene {
         WindowGroup {
-            EstudianteListView()
+            SplashScreenView()
         }
     }
 }
